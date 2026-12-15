@@ -16,10 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-arm64-v8a-release.apk">
-    <img src="https://img.shields.io/badge/Download_Stable_APK-ARM64-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download Stable APK for ARM64" />
-  </a>
-  <a href="https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.1-preview/FileGym-1.0.1-preview-arm64.apk"><img src="https://img.shields.io/badge/Download_Fixed_Preview-ARM64-0366D6?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Fixed FileGym Preview for ARM64" /></a>
+  <a href="https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.1-preview/FileGym-1.0.1-preview-arm64.apk"><img src="https://img.shields.io/badge/Download_Latest_Fixed_APK-ARM64-0366D6?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download FileGym 1.0.1 Preview for ARM64" /></a>
+  <br />FileGym 1.0.1 Preview for most Android phones
 </p>
 
 ---
@@ -54,16 +52,16 @@ FileGym does not request internet access (`android.permission.INTERNET` is omitt
 
 Since FileGym is distributed directly via GitHub, you can sideload the signed release APKs directly. 
 
-### Download FileGym 1.0.1 Preview (conversion fixes)
+### Latest fixed APK: FileGym 1.0.1 Preview
 
 **[Download the fixed APK for most Android phones (ARM64)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.1-preview/FileGym-1.0.1-preview-arm64.apk)**
 
 The APK installs alongside v1.0.0 as **FileGym Preview**. It fixes file conversion and saving, but does **not** include the AI Documentation scanner. Keep v1.0.0 if you use the scanner. [Preview release notes and checksum](https://github.com/akhilbehara999/FILEGYM/releases/tag/v1.0.1-preview).
 
-### 📥 Stable Downloads (v1.0.0)
-*   🟢 **[Download for Modern Devices (ARM64-v8a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-arm64-v8a-release.apk)** — *Recommended for most phones*
-*   🔵 **[Download for Older Devices (ARMeabi-v7a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-armeabi-v7a-release.apk)**
-*   ⚪ **[Download for Emulators (x86_64)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-x86_64-release.apk)**
+### Original v1.0.0 APKs (without the conversion fixes)
+*   🟢 **[v1.0.0 for modern phones (ARM64-v8a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-arm64-v8a-release.apk)**
+*   🔵 **[v1.0.0 for older phones (ARMeabi-v7a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-armeabi-v7a-release.apk)**
+*   ⚪ **[v1.0.0 for emulators (x86_64)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-x86_64-release.apk)**
 
 [View all APKs on the GitHub release page](https://github.com/akhilbehara999/FILEGYM/releases/tag/v1.0.0).
 
