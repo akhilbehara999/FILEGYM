@@ -70,7 +70,9 @@ jobs:
           sdk_bin="$(find "$ANDROID_HOME/build-tools" -name apksigner -print | sort -V | tail -1)"
           "$sdk_bin" verify --print-certs FileGym-1.0.1-preview-arm64.apk
           metadata="$("${sdk_bin%/*}/aapt" dump badging FileGym-1.0.1-preview-arm64.apk)"
-          grep -F "package: name='com.akhilbehara.filegym.preview' versionCode='4002' versionName='1.0.1-preview'" <<< "$metadata"
+          grep -E '^(package:|native-code:)' <<< "$metadata"
+          # Flutter adds 2000 to the supplied build number in the ARM64 split.
+          grep -F "package: name='com.akhilbehara.filegym.preview' versionCode='6002' versionName='1.0.1-preview'" <<< "$metadata"
           grep -F "'arm64-v8a'" <<< "$metadata"
           sha256sum FileGym-1.0.1-preview-arm64.apk > SHA256SUMS.txt
       - name: Publish the opt-in preview
