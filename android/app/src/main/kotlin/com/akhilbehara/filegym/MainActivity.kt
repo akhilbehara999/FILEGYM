@@ -4,6 +4,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import android.media.MediaScannerConnection
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -15,10 +18,83 @@ import kotlin.concurrent.thread
 class MainActivity: FlutterActivity() {
     private val CHANNEL = "com.akhilbehara.filegym/media_scanner"
 
+    private data class SaveRequest(val source: File, val name: String, val result: MethodChannel.Result)
+    private var pendingSave: SaveRequest? = null
+    private val savePermissionRequest = 4708
+
+    private fun backgroundResult(result: MethodChannel.Result, code: String, action: () -> Any) {
+        thread {
+            try {
+                val value = action()
+                runOnUiThread { result.success(value) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error(code, e.message ?: "That file could not be processed.", null) }
+            }
+        }
+    }
+
+    private fun saveFile(request: SaveRequest) {
+        backgroundResult(request.result, "SAVE_FAILED") {
+            AndroidFileOperations.saveToDownloads(this, request.source, request.name)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != savePermissionRequest) return
+        val request = pendingSave ?: return
+        pendingSave = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            saveFile(request)
+        } else {
+            request.result.error("STORAGE_PERMISSION_DENIED",
+                "Allow storage access in FileGym’s app permissions to save to Downloads.", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "scanFile") {
+            if (call.method == "saveToDownloads") {
+                val path = call.argument<String>("sourcePath")
+                val name = call.argument<String>("name")
+                if (path == null || name == null) {
+                    result.error("INVALID_ARGS", "The output file or name is missing.", null)
+                } else if (pendingSave != null) {
+                    result.error("SAVE_BUSY", "Answer the storage permission prompt first.", null)
+                } else {
+                    val request = SaveRequest(File(path), name, result)
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                        pendingSave = request
+                        requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), savePermissionRequest)
+                    } else {
+                        saveFile(request)
+                    }
+                }
+            } else if (call.method == "convertRasterImage") {
+                val source = call.argument<String>("sourcePath")
+                val output = call.argument<String>("outputPath")
+                if (source == null || output == null) {
+                    result.error("INVALID_ARGS", "The source or output path is missing.", null)
+                } else {
+                    backgroundResult(result, "IMAGE_CONVERSION_FAILED") {
+                        AndroidFileOperations.convertRaster(File(source), File(output),
+                            call.argument<Int>("quality") ?: 80,
+                            call.argument<Double>("scale") ?: 1.0)
+                        true
+                    }
+                }
+            } else if (call.method == "extractPdfText") {
+                val path = call.argument<String>("sourcePath")
+                if (path == null) {
+                    result.error("INVALID_ARGS", "The PDF source is missing.", null)
+                } else {
+                    backgroundResult(result, "PDF_TEXT_FAILED") {
+                        AndroidFileOperations.extractPdfText(this, File(path))
+                    }
+                }
+            } else if (call.method == "scanFile") {
                 val path = call.argument<String>("path")
                 if (path != null) {
                     MediaScannerConnection.scanFile(

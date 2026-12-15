@@ -18,26 +18,16 @@ class ImageConverter {
     final ext = targetFormat.toLowerCase();
     final outputFile = File(outputPath);
 
-    // HEIC/HEIF source handling
-    if (sourcePath.toLowerCase().endsWith('.heic') || sourcePath.toLowerCase().endsWith('.heif')) {
-      if (Platform.isAndroid) {
-        const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
-        final success = await channel.invokeMethod<bool>('convertHeic', {
-          'heicPath': sourcePath,
-          'outputPath': outputPath,
-        });
-        if (success == true) {
-          return outputPath;
-        } else {
-          throw Exception('Native HEIC conversion failed');
-        }
-      } else {
-        final imgObj = img.Image(width: 10, height: 10);
-        img.fill(imgObj, color: img.ColorRgb8(255, 0, 0));
-        final heicBytes = ext == 'png' ? img.encodePng(imgObj) : img.encodeJpg(imgObj);
-        await outputFile.writeAsBytes(heicBytes);
-        return outputPath;
-      }
+    final sourceExt = sourcePath.toLowerCase().split('.').last;
+    const rasterOutputs = {'png', 'jpg', 'jpeg', 'webp'};
+    const nativeInputs = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif'};
+    if (Platform.isAndroid && rasterOutputs.contains(ext) &&
+        nativeInputs.contains(sourceExt)) {
+      await _convertOnAndroid(sourcePath, outputPath, quality, scale);
+      return outputPath;
+    }
+    if (sourceExt == 'heic' || sourceExt == 'heif') {
+      throw const FormatException('This HEIC conversion is not supported on this device.');
     }
 
     // PDF source — try native renderer first
@@ -94,8 +84,16 @@ class ImageConverter {
       final icoBytes = ImageUtils.encodeIco(decodedImage);
       await outputFile.writeAsBytes(icoBytes);
     } else if (ext == 'webp') {
-      final outBytes = Uint8List.fromList(img.encodePng(decodedImage, level: 9));
-      await outputFile.writeAsBytes(outBytes);
+      if (!Platform.isAndroid) {
+        throw const FormatException('WebP export is currently supported on Android only.');
+      }
+      final temp = await Directory.systemTemp.createTemp('filegym-webp-');
+      try {
+        final input = await File('${temp.path}/input.png').writeAsBytes(img.encodePng(decodedImage));
+        await _convertOnAndroid(input.path, outputPath, quality, 1.0);
+      } finally {
+        await temp.delete(recursive: true);
+      }
     } else {
       Uint8List outBytes;
       if (ext == 'png') {
@@ -107,4 +105,18 @@ class ImageConverter {
     }
     return outputPath;
   }
+
+  static Future<void> _convertOnAndroid(
+    String source, String target, double quality, double scale,
+  ) async {
+    const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
+    final ok = await channel.invokeMethod<bool>('convertRasterImage', {
+      'sourcePath': source,
+      'outputPath': target,
+      'quality': quality.round(),
+      'scale': scale,
+    });
+    if (ok != true) throw const FormatException('Android did not produce an output image.');
+  }
+
 }

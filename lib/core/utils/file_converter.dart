@@ -36,6 +36,43 @@ class FileConverter {
     return Directory.systemTemp;
   }
 
+  /// Save through Android's shared-storage APIs, not a hard-coded path.
+  /// The returned name can differ when Downloads already has the same name.
+  static Future<String> saveToDownloads(File source, String name) async {
+    if (name.isEmpty || name == '.' || name == '..' ||
+        name.contains(RegExp(r'[\/\\]')) ||
+        name.codeUnits.any((value) => value < 32 || value == 127)) {
+      throw const FormatException('Enter a valid file name.');
+    }
+    if (Platform.isAndroid) {
+      const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
+      final String? saved;
+      try {
+        saved = await channel.invokeMethod<String>('saveToDownloads', {
+          'sourcePath': source.path,
+          'name': name,
+        });
+      } on PlatformException catch (error) {
+        throw FileSystemException(error.message ?? 'Could not save to Downloads.');
+      }
+      if (saved == null || saved.isEmpty) {
+        throw const FileSystemException('No file was saved to Downloads.');
+      }
+      return saved;
+    }
+    final downloads = await getSafeDownloadDirectory();
+    await downloads.create(recursive: true);
+    final stem = p.basenameWithoutExtension(name);
+    final extension = p.extension(name);
+    var candidate = name;
+    var i = 1;
+    while (await File(p.join(downloads.path, candidate)).exists()) {
+      candidate = '$stem (${i++})$extension';
+    }
+    await source.copy(p.join(downloads.path, candidate));
+    return candidate;
+  }
+
   /// Lightweight image dimension reader — delegates to ImageUtils.
   static List<int>? readImageDimensions(Uint8List bytes) =>
       ImageUtils.readImageDimensions(bytes);

@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
@@ -131,23 +130,12 @@ class ResultsScreen extends StatelessWidget {
 
   Future<void> _performSave(BuildContext context, File sourceFile, String finalName) async {
     try {
-      final downloadDir = await FileConverter.getSafeDownloadDirectory();
-      if (!await downloadDir.exists()) {
-        await downloadDir.create(recursive: true);
-      }
-      final targetPath = '${downloadDir.path}/$finalName';
-      await sourceFile.copy(targetPath);
-      
-      // Notify native Android MediaScanner
-      try {
-        const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
-        await channel.invokeMethod('scanFile', {'path': targetPath});
-      } catch (_) {}
+      final savedName = await FileConverter.saveToDownloads(sourceFile, finalName);
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('File saved successfully to Downloads as $finalName'),
+            content: Text('File saved successfully to Downloads as $savedName'),
             backgroundColor: Theme.of(context).colorScheme.primary,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

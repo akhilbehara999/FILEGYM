@@ -6,6 +6,8 @@ import 'package:archive/archive.dart';
 import '../extractors/docx_text_extractor.dart';
 import '../extractors/pptx_text_extractor.dart';
 import '../extractors/pdf_text_extractor.dart';
+import '../extractors/xlsx_values.dart';
+import '../csv_records.dart';
 
 /// Handles conversions to TXT, CSV, and JSON formats.
 class TextConverter {
@@ -95,7 +97,7 @@ class TextConverter {
     if (sourceLower.endsWith('.docx') || (isZip && _isWordZip(bytes))) {
       textContent = DocxTextExtractor.extractText(bytes);
     } else if (sourceLower.endsWith('.pdf') || _isPdf(bytes)) {
-      textContent = PdfTextExtractor.extractText(bytes);
+      textContent = await PdfTextExtractor.extractFile(sourcePath, bytes);
     } else if (sourceLower.endsWith('.pptx') || (isZip && _isPptxZip(bytes))) {
       textContent = PptxTextExtractor.extractSlides(bytes).join('\n\n');
     } else if (sourceLower.endsWith('.xlsx') || (isZip && _isExcelZip(bytes))) {
@@ -145,42 +147,15 @@ class TextConverter {
     final sourceLower = sourcePath.toLowerCase();
 
     if (sourceLower.endsWith('.xlsx') || (isZip && _isExcelZip(bytes))) {
-      final excel = Excel.decodeBytes(bytes);
-      final sb = StringBuffer();
-      
-      Sheet? targetSheet;
-      for (final table in excel.tables.keys) {
-        final sheet = excel.tables[table]!;
-        if (sheet.rows.isNotEmpty) {
-          targetSheet = sheet;
-          break;
-        }
+      final rows = XlsxValues.firstSheet(bytes);
+      final width = rows.fold<int>(0, (best, row) => row.length > best ? row.length : best);
+      final csv = StringBuffer();
+      for (final row in rows) {
+        csv.writeln(CsvRecords.encodeRow(
+          List.generate(width, (index) => index < row.length ? row[index] : ''),
+        ));
       }
-      if (targetSheet == null && excel.tables.isNotEmpty) {
-        targetSheet = excel.tables.values.first;
-      }
-
-      if (targetSheet != null) {
-        final rows = targetSheet.rows;
-        final maxCols = rows.fold<int>(0, (prev, row) => row.length > prev ? row.length : prev);
-        if (maxCols > 0) {
-          for (final row in rows) {
-            final rowData = <String>[];
-            for (int i = 0; i < maxCols; i++) {
-              String val = '';
-              if (i < row.length) {
-                val = row[i]?.value?.toString() ?? '';
-              }
-              if (val.contains(',') || val.contains('"') || val.contains('\n') || val.contains('\r')) {
-                val = '"${val.replaceAll('"', '""')}"';
-              }
-              rowData.add(val);
-            }
-            sb.writeln(rowData.join(','));
-          }
-        }
-      }
-      await outputFile.writeAsString(sb.toString());
+      await outputFile.writeAsString(csv.toString());
     } else if (sourceLower.endsWith('.json') || _isJson(bytes)) {
       final decoded = json.decode(utf8.decode(bytes));
       final sb = StringBuffer();
@@ -217,7 +192,7 @@ class TextConverter {
       }
       await outputFile.writeAsString(sb.toString());
     } else if (sourceLower.endsWith('.pdf') || _isPdf(bytes)) {
-      final text = PdfTextExtractor.extractText(bytes);
+      final text = await PdfTextExtractor.extractFile(sourcePath, bytes);
       await outputFile.writeAsString(text);
     } else if (sourceLower.endsWith('.docx') || (isZip && _isWordZip(bytes))) {
       final text = DocxTextExtractor.extractText(bytes);
@@ -235,23 +210,9 @@ class TextConverter {
     final sourceLower = sourcePath.toLowerCase();
 
     if (sourceLower.endsWith('.csv') || _isCsv(bytes)) {
-      final csvContent = utf8.decode(bytes);
-      final lines = csvContent.split('\n').where((l) => l.trim().isNotEmpty).toList();
-      if (lines.isNotEmpty) {
-        final headers = lines.first.split(',').map((h) => h.trim()).toList();
-        final resultList = <Map<String, dynamic>>[];
-        for (int i = 1; i < lines.length; i++) {
-          final cols = lines[i].split(',').map((c) => c.trim()).toList();
-          final map = <String, dynamic>{};
-          for (int j = 0; j < headers.length; j++) {
-            map[headers[j]] = j < cols.length ? cols[j] : '';
-          }
-          resultList.add(map);
-        }
-        textContent = const JsonEncoder.withIndent('  ').convert(resultList);
-      } else {
-        textContent = '[]';
-      }
+      textContent = const JsonEncoder.withIndent('  ').convert(
+        CsvRecords.toObjects(utf8.decode(bytes)),
+      );
     } else if (sourceLower.endsWith('.xlsx') || (isZip && _isExcelZip(bytes))) {
       final excel = Excel.decodeBytes(bytes);
       final sheetData = <String, List<Map<String, dynamic>>>{};

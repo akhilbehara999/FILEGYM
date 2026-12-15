@@ -126,23 +126,17 @@ void main() {
     expect(contentTypesXml, contains('ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"'));
   });
 
-  test('HEIC to JPG conversion', () async {
-    final tempDir = Directory.systemTemp;
-    final heicFile = File('${tempDir.path}/test_input.heic');
-    await heicFile.writeAsBytes(Uint8List.fromList([0, 1, 2, 3]));
-
+  test('invalid HEIC input does not produce a placeholder JPEG', () async {
+    final directory = await Directory.systemTemp.createTemp('filegym-heic-');
     try {
-      final outputPath = await FileConverter.convert(
-        sourcePath: heicFile.path,
+      final input = await File('${directory.path}/invalid.heic')
+          .writeAsBytes([0, 1, 2, 3]);
+      await expectLater(FileConverter.convert(
+        sourcePath: input.path,
         targetFormat: 'jpg',
-      );
-      final outputFile = File(outputPath);
-      expect(await outputFile.exists(), isTrue);
-      await outputFile.delete();
+      ), throwsA(anything));
     } finally {
-      if (await heicFile.exists()) {
-        await heicFile.delete();
-      }
+      await directory.delete(recursive: true);
     }
   });
 
@@ -338,7 +332,7 @@ Normal paragraph text.''');
     }
   });
 
-  test('Image format conversions (PNG/JPG/WEBP)', () async {
+  test('PNG to JPG and portable WebP format guard', () async {
     final tempDir = Directory.systemTemp;
     final pngInputFile = File('${tempDir.path}/test_image_input.png');
 
@@ -362,17 +356,15 @@ Normal paragraph text.''');
       expect(decodedJpg!.width, equals(50));
       expect(decodedJpg.height, equals(50));
 
-      // 2. JPG to WEBP (falls back to PNG in pure Dart but returns correct output path extension/bytes)
-      final webpPath = await FileConverter.convert(
-        sourcePath: jpgPath,
-        targetFormat: 'webp',
-      );
-      final webpFile = File(webpPath);
-      expect(await webpFile.exists(), isTrue);
-      expect(webpPath.endsWith('.webp'), isTrue);
-
+      // The Android WebP encoder is exercised by test/android_retest.dart.
+      // Desktop must not return PNG bytes using a .webp extension.
+      if (!Platform.isAndroid) {
+        await expectLater(FileConverter.convert(
+          sourcePath: jpgPath,
+          targetFormat: 'webp',
+        ), throwsFormatException);
+      }
       await jpgFile.delete();
-      await webpFile.delete();
     } finally {
       if (await pngInputFile.exists()) {
         await pngInputFile.delete();

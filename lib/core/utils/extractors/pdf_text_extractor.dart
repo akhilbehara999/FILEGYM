@@ -1,8 +1,37 @@
-import 'dart:io' show zlib;
+import 'dart:io' show Platform, zlib;
+import 'package:flutter/services.dart';
 import 'dart:typed_data';
 
 /// Extracts text content from PDF files using pure-Dart stream parsing.
 class PdfTextExtractor {
+  /// Use the Android document parser for normal, embedded-font PDFs. No
+  /// success is reported for an empty extraction, and no placeholder is saved.
+  static Future<String> extractFile(String sourcePath, Uint8List bytes) async {
+    if (bytes.length < 5 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+      throw const FormatException('Not a valid PDF file.');
+    }
+    final String text;
+    if (Platform.isAndroid) {
+      const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
+      try {
+        text = await channel.invokeMethod<String>('extractPdfText', {
+          'sourcePath': sourcePath,
+        }) ?? '';
+      } on PlatformException catch (error) {
+        throw FormatException(error.message ?? 'This PDF could not be read.');
+      }
+    } else {
+      text = extractText(bytes);
+    }
+    if (text.trim().isEmpty || text.startsWith('(PDF contains no extractable') ||
+        text.startsWith('Failed to extract text')) {
+      throw const FormatException(
+        'No selectable PDF text could be read. Image-only PDFs require OCR.',
+      );
+    }
+    return text;
+  }
+
   /// Extracts text from PDF bytes by parsing stream/endstream blocks
   /// for text operators (Tj, TJ, ').
   static String extractText(Uint8List bytes) {
@@ -58,19 +87,15 @@ class PdfTextExtractor {
           final headerBytes = bytes.sublist(lookbackStart, streamPos);
           final headerStr = String.fromCharCodes(headerBytes);
           
-          bool isCompressed = headerStr.contains('/FlateDecode') || headerStr.contains('/Fl');
-
+          final hasFlate = RegExp(r'/(?:FlateDecode|Fl)\b').hasMatch(headerStr);
+          final hasAscii85 = RegExp(r'/(?:ASCII85Decode|A85)\b').hasMatch(headerStr);
           String streamContent;
-          if (isCompressed) {
-            try {
-              final decompressed = zlib.decode(streamBytes);
-              streamContent = String.fromCharCodes(decompressed);
-            } catch (_) {
-              // Fallback if decompression fails
-              streamContent = String.fromCharCodes(streamBytes);
-            }
-          } else {
-            streamContent = String.fromCharCodes(streamBytes);
+          try {
+            final filtered = hasAscii85 ? _decodeAscii85(streamBytes) : streamBytes;
+            streamContent = String.fromCharCodes(hasFlate ? zlib.decode(filtered) : filtered);
+          } on FormatException {
+            index = endstreamPos + 9;
+            continue;
           }
 
           // Parse text operators from streamContent
@@ -110,6 +135,49 @@ class PdfTextExtractor {
     }
 
     return '(PDF contains no extractable text — may be image-only or protected)';
+  }
+
+  static Uint8List _decodeAscii85(List<int> bytes) {
+    final result = BytesBuilder(copy: false);
+    var count = 0;
+    var group = 0;
+    for (var i = 0; i < bytes.length; i++) {
+      final byte = bytes[i];
+      if (byte == 126) break; // ~>
+      if (byte == 0 || byte == 9 || byte == 10 || byte == 12 ||
+          byte == 13 || byte == 32) continue;
+      if (byte == 60 && i + 1 < bytes.length && bytes[i + 1] == 126 && count == 0) {
+        i++; // optional <~ prefix
+        continue;
+      }
+      if (byte == 122 && count == 0) {
+        result.add(const [0, 0, 0, 0]);
+      } else if (byte >= 33 && byte <= 117) {
+        group = group * 85 + byte - 33;
+        count++;
+        if (count == 5) {
+          if (group > 0xffffffff) throw const FormatException('Invalid PDF ASCII85 group.');
+          for (var shift = 24; shift >= 0; shift -= 8) {
+            result.addByte((group >> shift) & 255);
+          }
+          count = 0;
+          group = 0;
+        }
+      } else {
+        throw const FormatException('Invalid PDF ASCII85 stream.');
+      }
+    }
+    if (count == 1) throw const FormatException('Incomplete PDF ASCII85 stream.');
+    if (count > 1) {
+      for (var i = count; i < 5; i++) {
+        group = group * 85 + 84;
+      }
+      if (group > 0xffffffff) throw const FormatException('Invalid PDF ASCII85 group.');
+      for (var i = 0; i < count - 1; i++) {
+        result.addByte((group >> (24 - 8 * i)) & 255);
+      }
+    }
+    return result.takeBytes();
   }
 
   static int _indexOf(Uint8List bytes, List<int> pattern, int start) {

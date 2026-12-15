@@ -257,20 +257,9 @@ class _ImageResizerScreenState extends ConsumerState<ImageResizerScreen> with Si
       final enteredName = _filenameController.text.trim();
       if (enteredName.isEmpty) return;
 
-      final finalName = "$enteredName.${_targetFormat.toLowerCase()}";
+      var finalName = "$enteredName.${_targetFormat.toLowerCase()}";
 
-      final downloadDir = await FileConverter.getSafeDownloadDirectory();
-      if (!await downloadDir.exists()) {
-        await downloadDir.create(recursive: true);
-      }
-      final targetPath = '${downloadDir.path}/$finalName';
-      await sourceFile.copy(targetPath);
-
-      // Trigger MediaScanner
-      try {
-        const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
-        await channel.invokeMethod('scanFile', {'path': targetPath});
-      } catch (_) {}
+      finalName = await FileConverter.saveToDownloads(sourceFile, finalName);
 
       setState(() {
         _isSaved = true;

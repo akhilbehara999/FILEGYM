@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'workspace_tools.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -404,7 +405,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               index: _currentIndex,
               children: [
                 _buildDashboardTab(historyList, isDark),
-                _buildWorkspaceTab(isDark),
+                _buildWorkspaceTab(),
                 _buildHistoryTab(historyList, isDark),
                 _buildSettingsTab(isDark),
               ],
@@ -1186,9 +1187,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildWorkspaceTab(bool isDark) {
+  Widget _buildWorkspaceTab() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24.0, 16.0, 24.0, 110.0), // Padding for Dock
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1197,152 +1198,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const Text('Explore and use utility tools to process your files.', style: TextStyle(color: Colors.grey, fontSize: 14)),
           const SizedBox(height: 24),
           Expanded(
-            child: GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              physics: const BouncingScrollPhysics(),
-              children: [
-                // Compression Hub Box (Active!)
-                _buildToolBox(
-                  isDark: isDark,
-                  title: 'Compression Hub',
-                  subtitle: 'Direct & ZIP Compress',
-                  icon: LucideIcons.shrink,
-                  color: const Color(0xFFFF5C00),
-                  isActive: true,
-                  onTap: () => context.push('/compression-hub'),
-                ),
-                // Active: Image Resizer
-                _buildToolBox(
-                  isDark: isDark,
-                  title: 'Image Resizer',
-                  subtitle: 'Aspect ratio scaling',
-                  icon: LucideIcons.image,
-                  color: const Color(0xFF10B981),
-                  isActive: true,
-                  onTap: _pickFileForResizing,
-                ),
-                // Active: Image to PDF
-                _buildToolBox(
-                  isDark: isDark,
-                  title: 'Image to PDF',
-                  subtitle: 'Stitch images to PDF',
-                  icon: LucideIcons.fileText,
-                  color: const Color(0xFF3B82F6),
-                  isActive: true,
-                  onTap: _stitchImagesToPdf,
-                ),
-              ],
-            ),
+            child: WorkspaceTools(tools: [
+              WorkspaceTool(
+                title: 'Compression Hub',
+                subtitle: 'Direct & ZIP compression',
+                icon: LucideIcons.shrink,
+                color: const Color(0xFFFF5C00),
+                onTap: () => context.push('/compression-hub'),
+              ),
+              WorkspaceTool(
+                title: 'Image Resizer',
+                subtitle: 'Aspect ratio scaling',
+                icon: LucideIcons.image,
+                color: const Color(0xFF10B981),
+                onTap: _pickFileForResizing,
+              ),
+              WorkspaceTool(
+                title: 'Image to PDF',
+                subtitle: 'Stitch images to PDF',
+                icon: LucideIcons.fileText,
+                color: const Color(0xFF3B82F6),
+                onTap: _stitchImagesToPdf,
+              ),
+            ]),
           ),
         ],
       ),
     );
-  }
-
-  Widget _buildToolBox({
-    required bool isDark,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isActive 
-              ? color.withValues(alpha: 0.4) 
-              : (isDark ? const Color(0xFF222431) : const Color(0xFFEAEAEE)),
-          width: isActive ? 2.0 : 1.5,
-        ),
-        boxShadow: isActive ? [
-          BoxShadow(
-            color: color.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          )
-        ] : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(icon, color: color, size: 24),
-                    ),
-                    if (!isActive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'Soon',
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white60 : Colors.black54,
-                          ),
-                        ),
-                      )
-                    else
-                      Icon(LucideIcons.arrowRight, color: color, size: 16),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        color: isActive 
-                            ? (isDark ? Colors.white : const Color(0xFF111116))
-                            : (isDark ? Colors.white54 : Colors.black45),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: isActive ? const Color(0xFF70727D) : Colors.grey.withValues(alpha: 0.5),
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ).animate(target: isActive ? 1.0 : 0.8)
-     .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.0, 1.0), duration: 300.ms, curve: Curves.easeOutBack);
   }
 
   Widget _buildHistoryTab(List<HistoryItem> historyList, bool isDark) {

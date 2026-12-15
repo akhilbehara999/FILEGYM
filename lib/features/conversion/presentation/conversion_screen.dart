@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
@@ -207,20 +206,9 @@ class _ConversionScreenState extends ConsumerState<ConversionScreen> with Single
       if (enteredName.isEmpty) return;
 
       final ext = _selectedTargetFormat!.toLowerCase();
-      final finalName = "$enteredName.$ext";
+      var finalName = "$enteredName.$ext";
 
-      final downloadDir = await FileConverter.getSafeDownloadDirectory();
-      if (!await downloadDir.exists()) {
-        await downloadDir.create(recursive: true);
-      }
-      final targetPath = '${downloadDir.path}/$finalName';
-      await sourceFile.copy(targetPath);
-
-      // Trigger MediaScanner
-      try {
-        const channel = MethodChannel('com.akhilbehara.filegym/media_scanner');
-        await channel.invokeMethod('scanFile', {'path': targetPath});
-      } catch (_) {}
+      finalName = await FileConverter.saveToDownloads(sourceFile, finalName);
 
       setState(() {
         _isSaved = true;
