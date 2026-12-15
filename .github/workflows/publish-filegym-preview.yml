@@ -38,6 +38,29 @@ jobs:
           umask 077
           keytool -genkeypair -keystore "$RUNNER_TEMP/filegym-preview.p12" -storetype PKCS12 -storepass "$pw" -keypass "$pw" -alias filegym-preview -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=FileGym Preview'
           printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=filegym-preview\n' "$RUNNER_TEMP/filegym-preview.p12" "$pw" "$pw" > android/key.properties
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-mirror.gradle" <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def redirectCentral = { repo ->
+              if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
+                  repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                  repo.setUrl(mirror)
+              }
+          }
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  google()
+                  maven { url = uri(mirror) }
+                  gradlePluginPortal()
+              }
+              settings.pluginManagement.repositories.all(redirectCentral)
+              settings.dependencyResolutionManagement.repositories.all(redirectCentral)
+          }
+          gradle.beforeProject { project ->
+              project.repositories.all(redirectCentral)
+              project.buildscript.repositories.all(redirectCentral)
+          }
+          GRADLE
           flutter build apk --release --target-platform android-arm64 --split-per-abi --build-name 1.0.1-preview --build-number 4002
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FileGym-1.0.1-preview-arm64.apk
           chmod 644 FileGym-1.0.1-preview-arm64.apk
