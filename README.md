@@ -56,19 +56,10 @@ Since FileGym is distributed directly via GitHub, you can sideload the signed re
 
 **[Download the fixed APK for most Android phones (ARM64)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.1-preview/FileGym-1.0.1-preview-arm64.apk)**
 
-The APK installs alongside v1.0.0 as **FileGym Preview**. It fixes file conversion and saving, but does **not** include the AI Documentation scanner. Keep v1.0.0 if you use the scanner. [Preview release notes and checksum](https://github.com/akhilbehara999/FILEGYM/releases/tag/v1.0.1-preview).
-
-### Original v1.0.0 APKs (without the conversion fixes)
-*   🟢 **[v1.0.0 for modern phones (ARM64-v8a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-arm64-v8a-release.apk)**
-*   🔵 **[v1.0.0 for older phones (ARMeabi-v7a)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-armeabi-v7a-release.apk)**
-*   ⚪ **[v1.0.0 for emulators (x86_64)](https://github.com/akhilbehara999/FILEGYM/releases/download/v1.0.0/app-x86_64-release.apk)**
-
-[View all APKs on the GitHub release page](https://github.com/akhilbehara999/FILEGYM/releases/tag/v1.0.0).
-
-> These are the published v1.0.0 APKs. The conversion and download fixes are in the separate preview above.
+This ARM64 preview fixes file conversion and saving. It installs separately from any existing FileGym v1.0.0 installation and does not use its app data. The AI Documentation scanner is not included. [Preview release notes and checksum](https://github.com/akhilbehara999/FILEGYM/releases/tag/v1.0.1-preview).
 
 ### ⚙️ Step-by-Step Installation:
-1.  Click one of the links above to download the APK directly on your device.
+1.  Use the download link above to download the APK directly on your device.
 2.  Open the downloaded APK from your browser or file manager.
 3.  If prompted to allow installations from unknown sources, toggle **Allow**.
 4.  Tap **Install** and enjoy **FileGym**!
